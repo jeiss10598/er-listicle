@@ -1,14 +1,15 @@
 const express = require('express');
-const characters = require('./data/characters.js');
+const pool = require('./db');
 
 const app = express();
 const PORT = 3000;
 
-// Serve static files from the public/ folder
 app.use(express.static('public'));
 
-// Home route — lists all characters
-app.get('/', (req, res) => {
+app.get('/', async (req, res) => {
+  const result = await pool.query('SELECT * FROM characters ORDER BY id');
+  const characters = result.rows;
+
   const characterCards = characters.map(c => `
     <article>
       <header><h3><a href="/characters/${c.id}">${c.name}</a></h3></header>
@@ -40,9 +41,9 @@ app.get('/', (req, res) => {
   `);
 });
 
-// Detail route — one page per character
-app.get('/characters/:id', (req, res) => {
-  const character = characters.find(c => c.id === req.params.id);
+app.get('/characters/:id', async (req, res) => {
+  const result = await pool.query('SELECT * FROM characters WHERE id = $1', [req.params.id]);
+  const character = result.rows[0];
 
   if (!character) {
     return res.status(404).send(`
@@ -86,8 +87,6 @@ app.get('/characters/:id', (req, res) => {
   `);
 });
 
-// 404 catch-all — handles any URL that didn't match the routes above
-// MUST be the last route before app.listen
 app.use((req, res) => {
   res.status(404).send(`
     <!DOCTYPE html>
@@ -108,7 +107,6 @@ app.use((req, res) => {
   `);
 });
 
-// Start the server
 app.listen(PORT, () => {
   console.log(`Server running at http://localhost:${PORT}`);
 });
